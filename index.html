@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NTFS 移动硬盘管理台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='bold' text-anchor='middle' fill='white' font-family='sans-serif'%3EN%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f3f5f9; --panel:#ffffff; --border:#e2e8f0; --border-strong:#cbd5e1;
+  --text:#1e293b; --muted:#64748b; --subtle:#94a3b8;
+  --primary:#2563eb; --primary-hover:#1d4ed8; --primary-soft:#eff6ff;
+  --ok:#16a34a; --ok-soft:#f0fdf4; --warn:#d97706; --warn-soft:#fffbeb;
+  --danger:#dc2626; --danger-soft:#fef2f2;
+  --radius:8px; --shadow:0 1px 2px rgba(15,23,42,.05);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-size:13px; color:var(--text); background:var(--bg);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+button,input{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+
+/* 页头：全宽、一致 */
+header{
+  height:58px; flex:none; background:var(--panel); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:14px; padding:0 18px;
+}
+.brand{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;white-space:nowrap}
+.brand .logo{
+  width:30px;height:30px;border-radius:7px;background:var(--primary);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;
+}
+.badges{display:flex;align-items:center;gap:8px;flex:1;min-width:0;overflow:hidden}
+.badge{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:5px;
+  background:#f1f5f9;color:var(--muted);font-size:12px;white-space:nowrap;border:1px solid transparent;
+}
+.badge.ok{background:var(--ok-soft);color:var(--ok);border-color:#bbf7d0}
+.badge.bad{background:var(--danger-soft);color:var(--danger);border-color:#fecaca}
+.badge.warn{background:var(--warn-soft);color:var(--warn);border-color:#fde68a}
+.head-actions{display:flex;gap:8px;flex:none}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:7px 12px;border:1px solid var(--border-strong);border-radius:6px;
+  background:#fff;color:var(--text);font-weight:500;white-space:nowrap;
+}
+.btn:hover:not(:disabled){background:#f8fafc;border-color:#94a3b8}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover:not(:disabled){background:var(--primary-hover)}
+.btn.danger{color:var(--danger);border-color:#fecaca;background:#fff}
+.btn.danger:hover:not(:disabled){background:var(--danger-soft)}
+.btn.sm{padding:5px 9px;font-size:12px}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover:not(:disabled){background:#f1f5f9;color:var(--text)}
+
+/* 主体全宽两栏 */
+main{flex:1;min-height:0;display:flex}
+aside{
+  width:340px;flex:none;background:var(--panel);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;min-height:0;
+}
+.section-title{
+  padding:12px 16px 8px;font-size:12px;font-weight:700;color:var(--muted);
+  letter-spacing:.4px;display:flex;align-items:center;justify-content:space-between;
+}
+.vol-list{flex:none;max-height:52%;overflow:auto;padding:0 12px 10px}
+.vol-card{
+  border:1px solid var(--border);border-radius:var(--radius);padding:12px;
+  margin-bottom:10px;background:#fff;box-shadow:var(--shadow);cursor:pointer;
+}
+.vol-card.active{border-color:var(--primary);background:var(--primary-soft)}
+.vol-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.vol-name{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.vol-name .vico{width:14px;height:14px;flex:none;border-radius:3px;background:var(--primary);position:relative}
+.vol-name .vico::after{content:"";position:absolute;right:2px;bottom:2px;width:3px;height:3px;border-radius:50%;background:#fff}
+.state{font-size:11px;font-weight:700;padding:3px 7px;border-radius:4px;white-space:nowrap}
+.state.rw{color:var(--ok);background:var(--ok-soft)}
+.state.ro{color:var(--warn);background:var(--warn-soft)}
+.vol-meta{color:var(--muted);font-size:11px;margin-bottom:9px}
+.bar{height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-bottom:6px}
+.bar>i{display:block;height:100%;background:var(--primary);border-radius:99px}
+.vol-space{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:10px}
+.vol-actions{display:flex;gap:6px;align-items:center}
+.vol-actions .btn{flex:1}
+.vol-hint{margin-top:8px;font-size:11px;color:var(--subtle);line-height:1.5}
+.vol-hint a{color:var(--primary);cursor:pointer;text-decoration:none}
+.vol-hint a:hover{text-decoration:underline}
+.empty-panel{padding:24px 16px;text-align:center;color:var(--muted)}
+
+/* 渐进式展开：挂载进度面板 */
+.progress-box{
+  margin:0 12px 10px;padding:10px 12px;border:1px solid #bfdbfe;background:#eff6ff;
+  border-radius:var(--radius);display:none;
+}
+.progress-box.show{display:block}
+.guide-box{
+  margin:0 12px 10px;padding:11px 12px;border:1px solid #fde68a;background:var(--warn-soft);
+  border-radius:var(--radius);display:none;font-size:12px;color:#92400e;
+}
+.guide-box.show{display:block}
+.guide-box .g-title{font-weight:700;margin-bottom:6px}
+.auto-status-box{
+  margin:0 12px 10px;padding:10px 12px;border:1px solid #bbf7d0;background:var(--ok-soft);
+  border-radius:var(--radius);display:none;font-size:12px;color:#166534;line-height:1.65;
+}
+.auto-status-box.fail{border-color:#fecaca;background:var(--danger-soft);color:#991b1b}
+.auto-status-box.show{display:block}
+.auto-status-box .as-title{font-weight:700;margin-bottom:3px}
+.auto-status-box .as-meta{font-size:11px;opacity:.75;word-break:break-all}
+.guide-box ol{margin:0 0 10px;padding-left:18px;line-height:1.7}
+.guide-box li{margin-bottom:2px}
+.progress-box .p-title{font-weight:700;color:var(--primary);margin-bottom:5px}
+.progress-box pre{
+  margin:0;white-space:pre-wrap;word-break:break-word;max-height:150px;overflow:auto;
+  font-size:11px;color:#334155;line-height:1.55;
+}
+
+/* 日志抽屉 */
+.logs{flex:1;min-height:120px;border-top:1px solid var(--border);display:flex;flex-direction:column}
+.logs-head{
+  padding:9px 16px;display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;user-select:none;
+}
+.logs-body{
+  flex:1;overflow:auto;padding:0 16px 12px;font-size:11.5px;line-height:1.7;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#475569;
+}
+.logs.collapsed .logs-body{display:none}
+.log-line{padding:2px 0;border-bottom:1px dashed #eef2f7}
+.log-line .t{color:var(--subtle);margin-right:8px}
+.log-line.ok .m{color:var(--ok)}
+.log-line.err .m{color:var(--danger)}
+.log-line.wait .m{color:var(--primary)}
+
+/* 右侧文件区 */
+section{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--panel)}
+.pathbar{
+  height:50px;flex:none;border-bottom:1px solid var(--border);padding:0 16px;
+  display:flex;align-items:center;gap:10px;
+}
+.path-input{
+  flex:1;min-width:0;padding:6px 10px;border:1px solid var(--border);border-radius:6px;
+  background:#f8fafc;color:var(--text);font-family:ui-monospace,Menlo,monospace;font-size:12px;
+}
+.toggle{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;white-space:nowrap;cursor:pointer}
+.toolbar{
+  min-height:48px;flex:none;padding:8px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.toolbar .spacer{flex:1}
+.notice{
+  display:none;padding:9px 16px;background:var(--warn-soft);color:#92400e;
+  border-bottom:1px solid #fde68a;align-items:center;gap:10px;font-size:12px;
+}
+.notice.show{display:flex}
+.notice .btn{margin-left:auto}
+.selection-bar{
+  display:none;padding:8px 16px;background:var(--primary-soft);border-bottom:1px solid #bfdbfe;
+  align-items:center;gap:10px;font-size:12px;color:var(--primary);font-weight:600;
+}
+.selection-bar.show{display:flex}
+.selection-bar .spacer{flex:1}
+.searchbar{
+  min-height:46px;flex:none;padding:7px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fcfdff;
+}
+.search-input{
+  width:280px;max-width:100%;padding:6px 10px;border:1px solid var(--border-strong);
+  border-radius:6px;background:#fff;color:var(--text);font-size:12px;
+}
+.search-scope{padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;background:#fff;color:var(--text);font-size:12px}
+.search-info{font-size:11.5px;color:var(--muted)}
+.search-info.warn{color:var(--warn)}
+.clipboard-bar{
+  display:none;padding:8px 16px;background:var(--warn-soft);border-bottom:1px solid #fde68a;
+  align-items:center;gap:10px;font-size:12px;color:#92400e;
+}
+.clipboard-bar.show{display:flex}
+.clipboard-bar .spacer{flex:1}
+.res-sub{display:block;font-size:10.5px;color:var(--subtle);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dir-picker{
+  display:none;border:1px solid var(--border);border-radius:6px;max-height:210px;overflow:auto;margin-bottom:12px;
+}
+.dir-picker.show{display:block}
+.dir-picker .dp-item{padding:7px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:12px}
+.dir-picker .dp-item:hover{background:var(--primary-soft);color:var(--primary)}
+.dir-picker .dp-item.active{background:var(--primary-soft);color:var(--primary);font-weight:600}
+.dir-picker .dp-empty{padding:12px;color:var(--muted);font-size:12px}
+.btn.spin{opacity:.7;pointer-events:none}
+
+.table-wrap{flex:1;min-height:0;overflow:auto}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{
+  position:sticky;top:0;background:#f8fafc;border-bottom:1px solid var(--border);
+  text-align:left;padding:9px 12px;font-size:12px;font-weight:700;color:var(--muted);z-index:1;
+}
+th.col-check{width:42px}
+th.col-size{width:110px}
+td.size{white-space:nowrap;font-variant-numeric:tabular-nums}
+td.dsize{cursor:pointer}
+td.dsize:hover{color:var(--primary);text-decoration:underline}
+td.scanning{color:var(--subtle);font-style:italic}
+th.col-time{width:155px}
+th.col-op{width:130px}
+tbody tr{border-bottom:1px solid #f1f5f9}
+tbody tr:hover{background:#f8fafc}
+tbody tr.selected{background:var(--primary-soft)}
+td{padding:8px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fname{display:flex;align-items:center;gap:8px;cursor:pointer}
+.fname .ico{font-size:15px;flex:none}
+.fname .txt{overflow:hidden;text-overflow:ellipsis}
+.muted{color:var(--muted)}
+.row-op{display:flex;gap:4px}
+.row-op button{padding:3px 6px;font-size:11px;border:1px solid var(--border);border-radius:4px;background:#fff;color:var(--muted)}
+.row-op button:hover{background:#f1f5f9;color:var(--text)}
+.row-op button.del:hover{background:var(--danger-soft);color:var(--danger);border-color:#fecaca}
+.empty-files{padding:60px 20px;text-align:center;color:var(--subtle)}
+
+/* 弹窗 */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.35);display:none;align-items:center;justify-content:center;z-index:50}
+.overlay.show{display:flex}
+.modal{
+  width:420px;max-width:92vw;background:#fff;border-radius:10px;box-shadow:0 20px 50px rgba(15,23,42,.2);
+  padding:20px;
+}
+.modal h3{margin:0 0 8px;font-size:15px}
+.modal p{margin:0 0 14px;color:var(--muted);line-height:1.6}
+.modal input{
+  width:100%;padding:8px 10px;border:1px solid var(--border-strong);border-radius:6px;margin-bottom:14px;
+}
+.modal .modal-actions{display:flex;justify-content:flex-end;gap:8px}
+.modal ul{margin:0 0 14px;padding-left:20px;max-height:180px;overflow:auto;color:var(--text)}
+.toast{
+  position:fixed;right:18px;bottom:18px;z-index:60;max-width:460px;
+  padding:11px 15px;border-radius:8px;background:#1e293b;color:#fff;
+  box-shadow:0 8px 24px rgba(15,23,42,.25);display:none;line-height:1.5;white-space:pre-wrap;
+}
+.toast.show{display:block}
+.toast.ok{background:#15803d}
+.toast.err{background:#b91c1c}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="logo">N</span><span>NTFS 移动硬盘管理台</span></div>
+  <div class="badges" id="badges"></div>
+  <div class="head-actions">
+    <button class="btn sm primary" id="btnSelfCheck">自检读写</button>
+    <button class="btn sm" id="btnAuto">开启自动自检</button>
+    <button class="btn sm" id="btnRefreshAll">↻ 刷新状态</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="section-title"><span>外置 NTFS 磁盘</span><span id="volCount"></span></div>
+    <div class="vol-list" id="volList"></div>
+
+    <div class="guide-box" id="guideBox">
+      <div class="g-title">🔧 FUSE-T 驱动未就绪</div>
+      <ol>
+        <li>安装 FUSE-T 1.2.9 官方安装包（免内核扩展、无需重启）</li>
+        <li>点「检查驱动」确认 <code>/usr/local/lib/libfuse-t.dylib</code> 可用</li>
+      </ol>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn sm primary" id="btnActivate">检查驱动</button>
+      </div>
+    </div>
+
+    <div class="auto-status-box" id="autoStatusBox">
+      <div class="as-title" id="asTitle"></div>
+      <div id="asMsg"></div>
+      <div class="as-meta" id="asMeta"></div>
+    </div>
+
+    <div class="progress-box" id="progressBox">
+      <div class="p-title" id="progressTitle">⏳ 正在挂载…</div>
+      <pre id="progressText"></pre>
+    </div>
+
+    <div class="logs" id="logs">
+      <div class="logs-head" id="logsHead"><span>操作日志</span><span id="logsToggle">▾</span></div>
+      <div class="logs-body" id="logsBody"></div>
+    </div>
+  </aside>
+
+  <section>
+    <div class="pathbar">
+      <button class="btn sm" id="btnUp" title="返回上级">⬆ 上级</button>
+      <input class="path-input" id="pathInput" placeholder="选择左侧磁盘后显示目录" readonly>
+      <label class="toggle"><input type="checkbox" id="chkHidden"> 显示隐藏文件</label>
+      <button class="btn sm" id="btnReloadFiles">↻ 刷新</button>
+    </div>
+
+    <div class="searchbar">
+      <input class="search-input" id="searchInput" placeholder="🔍 输入文件名关键词，回车搜索" autocomplete="off">
+      <select class="search-scope" id="searchScope">
+        <option value="1">全盘递归搜索</option>
+        <option value="0">仅当前目录</option>
+      </select>
+      <button class="btn sm primary" id="btnSearch">搜索</button>
+      <button class="btn sm" id="btnClearSearch" style="display:none">清空结果</button>
+      <span class="search-info" id="searchInfo"></span>
+    </div>
+
+    <div class="notice" id="roNotice">
+      <span id="roNoticeText">⚠️ 当前为只读挂载，无法新增或删除文件。</span>
+      <button class="btn sm primary" id="btnNoticeMount">挂载为可读写</button>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn sm primary" id="btnNewFolder">＋ 新建文件夹</button>
+      <button class="btn sm" id="btnNewFile">＋ 新建文件</button>
+      <button class="btn sm" id="btnRename" disabled>✎ 重命名</button>
+      <button class="btn sm" id="btnCut" disabled>✂ 剪切</button>
+      <button class="btn sm" id="btnMoveTo" disabled>📁 移动到…</button>
+      <button class="btn sm primary" id="btnPaste" style="display:none">📋 粘贴到此</button>
+      <button class="btn sm danger" id="btnDelete" disabled>🗑 删除</button>
+      <span class="spacer"></span>
+      <button class="btn sm" id="btnFinder" disabled>在访达中打开</button>
+    </div>
+
+    <div class="clipboard-bar" id="clipboardBar">
+      <span id="clipboardText"></span>
+      <span class="spacer"></span>
+      <button class="btn sm primary" id="btnPaste2">📋 粘贴到当前目录</button>
+      <button class="btn sm ghost" id="btnClearClip">清空剪贴板</button>
+    </div>
+
+    <div class="selection-bar" id="selectionBar">
+      <span id="selectionText"></span>
+      <span class="spacer"></span>
+      <button class="btn sm" id="btnCutSelected">✂ 剪切所选</button>
+      <button class="btn sm danger" id="btnDeleteSelected">🗑 删除所选</button>
+      <button class="btn sm ghost" id="btnClearSel">取消选择</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <colgroup><col class="col-check"><col><col class="col-size"><col class="col-time"><col class="col-op"></colgroup>
+        <thead><tr>
+          <th><input type="checkbox" id="chkAll"></th>
+          <th>名称</th><th>大小</th><th>修改时间</th><th>操作</th>
+        </tr></thead>
+        <tbody id="fileRows"></tbody>
+      </table>
+      <div class="empty-files" id="emptyFiles" style="display:none">该目录为空，或尚未选择磁盘</div>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <p id="modalDesc"></p>
+    <div id="modalInputWrap"><input id="modalInput" autocomplete="off"></div>
+    <div class="dir-picker" id="modalDirs"></div>
+    <ul id="modalList" style="display:none"></ul>
+    <div class="modal-actions">
+      <button class="btn sm" id="modalCancel">取消</button>
+      <button class="btn sm primary" id="modalOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let state = { env:null, volumes:[], currentDevice:null, currentPath:null, hidden:false, files:[], selected:new Set(), busy:false,
+  clipboard:new Set(), searchMode:false, refreshSeq:0, dirSizeCache:new Map() };
+let modalResolve = null;
+
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function now(){return new Date().toLocaleTimeString('zh-CN',{hour12:false});}
+
+function log(msg, kind=''){
+  const div=document.createElement('div');
+  div.className='log-line '+kind;
+  div.innerHTML=`<span class="t">${now()}</span><span class="m">${esc(msg)}</span>`;
+  $('logsBody').appendChild(div);
+  $('logsBody').scrollTop=$('logsBody').scrollHeight;
+}
+function toast(msg, kind=''){
+  const el=$('toast');
+  el.className='toast show '+kind;
+  el.textContent=(kind==='ok'?'✅ ':kind==='err'?'❌ ':'')+msg;
+  clearTimeout(el._timer);
+  el._timer=setTimeout(()=>el.className='toast',5200);
+}
+async function api(url, method='GET', body=null){
+  const opt={method,headers:{'Content-Type':'application/json'},cache:'no-store'};
+  if(body) opt.body=JSON.stringify(body);
+  const r=await fetch(url,opt);
+  const data=await r.json().catch(()=>({ok:false,error:'服务响应解析失败'}));
+  if(!r.ok && !data.error) data.error=`HTTP ${r.status}`;
+  return data;
+}
+function showProgress(title,text){
+  $('progressTitle').textContent=title;
+  $('progressText').textContent=text||'';
+  $('progressBox').classList.add('show');
+}
+function hideProgress(){$('progressBox').classList.remove('show');}
+
+function askModal({title,desc='',input=null,list=null,dirs=null,okText='确定',danger=false}){
+  return new Promise(resolve=>{
+    modalResolve=resolve;
+    $('modalTitle').textContent=title;
+    $('modalDesc').textContent=desc;
+    $('modalInputWrap').style.display=input===null?'none':'block';
+    $('modalInput').value=input??'';
+    const dp=$('modalDirs');
+    dp.classList.toggle('show',!!dirs);
+    dp._dirs=dirs||[];
+    dp.innerHTML=dirs?(dirs.length?dirs.map((d,i)=>`<div class="dp-item" data-i="${i}">${esc(d.label)}</div>`).join(''):'<div class="dp-empty">当前目录没有子文件夹，可直接输入目标路径</div>'):'';
+    dp.onclick=e=>{
+      const it=e.target.closest('.dp-item'); if(!it) return;
+      [...dp.querySelectorAll('.dp-item')].forEach(x=>x.classList.remove('active'));
+      it.classList.add('active');
+      $('modalInput').value=dp._dirs[Number(it.dataset.i)].path;
+    };
+    $('modalList').style.display=list?'block':'none';
+    $('modalList').innerHTML=list?list.map(x=>`<li>${esc(x)}</li>`).join(''):'';
+    $('modalOk').textContent=okText;
+    $('modalOk').className='btn sm '+(danger?'danger':'primary');
+    $('overlay').classList.add('show');
+    setTimeout(()=>input!==null?$('modalInput').focus():$('modalOk').focus(),30);
+  });
+}
+function closeModal(value){
+  $('overlay').classList.remove('show');
+  const r=modalResolve; modalResolve=null;
+  if(r) r(value);
+}
+$('modalCancel').onclick=()=>closeModal(null);
+$('modalOk').onclick=()=>closeModal($('modalInputWrap').style.display==='none'?true:$('modalInput').value);
+$('overlay').onclick=e=>{if(e.target===$('overlay'))closeModal(null);};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('overlay').classList.contains('show'))closeModal(null);
+  if(e.key==='Enter'&&$('overlay').classList.contains('show')&&$('modalInputWrap').style.display!=='none')closeModal($('modalInput').value);
+});
+
+function renderBadges(){
+  const e=state.env;
+  if(!e) return;
+  $('badges').innerHTML=[
+    `<span class="badge">macOS ${esc(e.macos)}</span>`,
+    `<span class="badge ${e.fuset_active?'ok':'bad'}">${e.fuset_active?'✅':'❌'} FUSE-T ${e.fuset_active?'已就绪':'未就绪'}</span>`,
+    `<span class="badge ${e.ntfs3g_version.includes('未安装')?'bad':''}">${esc(e.ntfs3g_version)}</span>`,
+    `<span class="badge ${e.automount?'ok':''}">${e.automount?'✅ 自动自检已启用':'自动自检未启用'}</span>`
+  ].join('');
+  $('btnAuto').textContent=e.automount?'关闭自动自检':'开启自动自检';
+  $('btnActivate').style.display=e.fuset_active?'none':'inline-flex';
+  $('guideBox').classList.toggle('show',!e.fuset_active);
+  const st=e.autocheck_status;
+  const box=$('autoStatusBox');
+  if(st){
+    box.classList.add('show');
+    box.classList.toggle('fail',st.result==='fail');
+    $('asTitle').textContent=(st.result==='ok'?'✅':st.result==='fail'?'❌':'⏳')+' 最近自动自检 · '+st.time;
+    $('asMsg').textContent=st.message+(st.volume?'（'+st.volume+'）':'');
+    $('asMeta').textContent='日志：'+(e.autocheck_log||'~/Library/Logs/ntfs-autocheck.log');
+  }else{
+    box.classList.remove('show');
+  }
+}
+
+function renderVolumes(){
+  const vols=state.volumes;
+  $('volCount').textContent=vols.length?`共 ${vols.length} 块`:'未检测到';
+  if(!vols.length){
+    $('volList').innerHTML='<div class="empty-panel">❌ 未检测到外置 NTFS 移动硬盘<br>请检查 USB 连接</div>';
+    return;
+  }
+  $('volList').innerHTML=vols.map(v=>`
+    <div class="vol-card ${state.currentDevice===v.device?'active':''}" data-dev="${esc(v.device)}">
+      <div class="vol-head">
+        <span class="vol-name"><span class="vico"></span><span>${esc(v.name)}</span></span>
+        <span class="state ${v.writable?'rw':'ro'}">${v.writable?'✅ 可读写':'❌ 只读'}</span>
+      </div>
+      <div class="vol-meta">${esc(v.device)} · ${esc(v.protocol)} · ${esc(v.mount_point||'未挂载')}</div>
+      <div class="bar"><i style="width:${v.percent}%"></i></div>
+      <div class="vol-space"><span>已用 ${esc(v.used_h)} / ${esc(v.total_h)}</span><span>剩余 ${esc(v.free_h)}</span></div>
+      <div class="vol-actions">
+        ${v.writable
+          ? `<button class="btn sm" data-act="unmount" data-dev="${esc(v.device)}">卸载</button>`
+          : `<button class="btn sm primary" data-act="mount" data-dev="${esc(v.device)}">挂载为可读写</button>`}
+        <button class="btn sm" data-act="finder" data-path="${esc(v.mount_point)}" ${v.mount_point?'':'disabled'}>访达</button>
+      </div>
+      ${!v.writable?`<div class="vol-hint">系统默认只读挂载，点击上方按钮授权后即可增删文件 · <a data-act="force" data-dev="${esc(v.device)}">脏卷强制挂载</a></div>`:''}
+    </div>`).join('');
+}
+
+async function fullRefresh(selectFirst=false){
+  const seq=++state.refreshSeq;
+  const pathForFiles=state.currentPath;
+  // 状态与文件列表并行请求，点击刷新即时返回
+  const [sd,fd]=await Promise.all([
+    api('/api/state'),
+    pathForFiles?api('/api/files?path='+encodeURIComponent(pathForFiles)+'&hidden='+(state.hidden?1:0)):Promise.resolve(null)
+  ]);
+  if(seq!==state.refreshSeq) return; // 已有更新的刷新请求，丢弃过期响应
+  if(!sd.ok){toast(sd.error,'err');return;}
+  state.env=sd.env; state.volumes=sd.volumes;
+  renderBadges(); renderVolumes();
+  const target=state.volumes.find(v=>v.device===state.currentDevice);
+  if(!target && (selectFirst||state.volumes.length)){
+    state.currentDevice=state.volumes[0].device;
+    renderVolumes();
+  }
+  const cur=state.volumes.find(v=>v.device===state.currentDevice);
+  if(cur && cur.mount_point){
+    const nextPath=state.currentPath&&state.currentPath.startsWith(cur.mount_point)?state.currentPath:cur.mount_point;
+    if(state.searchMode){
+      state.currentPath=nextPath; renderFiles(); // 不覆盖搜索结果
+    }else if(fd && fd.ok && nextPath===pathForFiles){
+      state.currentPath=fd.path; state.files=fd.entries; state.selected.clear(); renderFiles();
+    }else{
+      await loadFiles(nextPath,seq);
+    }
+  }else{
+    state.currentPath=null; state.files=[]; state.selected.clear(); state.searchMode=false;
+    $('btnClearSearch').style.display='none'; $('searchInfo').textContent=''; renderFiles();
+  }
+}
+
+// ===== 大小列：文件直接显示，文件夹递归统计后异步回填 =====
+function sizeText(ent){
+  return (ent.complete?'':'≥')+ent.size_h;
+}
+function sizeTd(f){
+  if(!f.is_dir) return `<td class="muted size">${esc(f.size_h)}</td>`;
+  const cached=state.dirSizeCache.get(f.path);
+  const text=cached?sizeText(cached):(f.size_h||'…');
+  const pending=(!cached&&f.size_pending)?'1':'0';
+  const tip=cached?`共 ${cached.files} 个文件${cached.complete?'':'（目录很大，仅统计了已扫描部分）'}`:'点击可重新统计大小';
+  return `<td class="muted size dsize${pending==='1'?' scanning':''}" data-dirsize="${esc(f.path)}" data-pending="${pending}"
+    data-act="rescan" data-path="${esc(f.path)}" title="${esc(tip)}">${esc(text)}</td>`;
+}
+
+async function computeDirSize(p, fresh, token, onProgress){
+  const url=extra=>'/api/dirsize?path='+encodeURIComponent(p)+(extra||'');
+  let d=await api(url(fresh?'&fresh=1':''));
+  if(onProgress&&d&&d.ok) onProgress(d);
+  // 大目录扫不完：后端已起后台线程继续扫，前端只轮询进度，不重复读盘
+  let tries=0;
+  while(d&&d.ok&&d.complete===false&&tries<200){
+    await new Promise(r=>setTimeout(r,3000));
+    if(token!==null&&token!==state.refreshSeq) return d;
+    tries++;
+    let r=null;
+    try{ r=await api(url('&peek=1')); }catch(err){ r=null; }
+    if(!r||!r.ok) continue;
+    if(r.remaining===-1){          // 还没有任何结果 → 主动扫一小段
+      try{ r=await api(url('&cont=1')); }catch(err){ continue; }
+    }
+    d=r;
+    if(onProgress) onProgress(d);
+  }
+  return d;
+}
+
+async function fillDirSizes(token){
+  const cells=[...document.querySelectorAll('td.dsize[data-pending="1"]')];
+  if(!cells.length) return;
+  let idx=0;
+  const take=async()=>{
+    while(idx<cells.length){
+      const cell=cells[idx++];
+      if(token!==state.refreshSeq||!cell.isConnected) return;
+      const p=cell.dataset.dirsize;
+      cell.textContent='扫描中…'; cell.classList.add('scanning');
+      try{
+        const d=await computeDirSize(p,false,token,partial=>{
+          if(cell.isConnected) cell.textContent='扫描中… '+sizeText(partial);
+        });
+        if(token!==state.refreshSeq) return;
+        if(d.ok&&d.size_h){
+          state.dirSizeCache.set(p,{size_h:d.size_h,complete:!!d.complete,files:d.files||0});
+          cell.textContent=sizeText(d);
+          cell.title=`共 ${d.files||0} 个文件${d.complete?'':'（目录很大，仅统计了已扫描部分）'}`;
+        }else{
+          cell.textContent='—'; cell.title=d.error||'统计失败';
+        }
+      }catch(err){
+        if(token===state.refreshSeq){cell.textContent='—';}
+      }
+      cell.classList.remove('scanning');
+      cell.dataset.pending='0';
+    }
+  };
+  await Promise.all([take(),take(),take(),take()]);
+}
+
+async function rescanDirSize(p){
+  const cached=state.dirSizeCache.get(p);
+  // 上次没扫完 → 点一下接着扫；已经扫完 → 强制重新统计
+  const restart=!(cached&&cached.complete===false);
+  if(restart) state.dirSizeCache.delete(p);
+  const td=[...document.querySelectorAll('td.dsize')].find(x=>x.dataset.dirsize===p);
+  if(td){td.textContent=(restart?'重新统计…':'接着统计…');td.classList.add('scanning');}
+  try{
+    const d=await computeDirSize(p,restart,state.refreshSeq,partial=>{
+      if(td) td.textContent=(restart?'重新统计… ':'继续统计… ')+sizeText(partial);
+    });
+    if(d.ok&&d.size_h){
+      state.dirSizeCache.set(p,{size_h:d.size_h,complete:!!d.complete,files:d.files||0});
+      if(td){
+        td.textContent=sizeText(d);
+        td.title=`共 ${d.files||0} 个文件${d.complete?'':'（目录很大，仅统计了已扫描部分）'}`;
+        td.dataset.pending='0';
+      }
+      toast('已统计 '+sizeText(d),'ok');
+    }else{
+      if(td) td.textContent='—';
+      toast(d.error||'统计失败','err');
+    }
+  }catch(err){
+    if(td) td.textContent='—';
+    toast('统计失败：'+err,'err');
+  }finally{
+    if(td) td.classList.remove('scanning');
+  }
+}
+
+function renderFiles(){
+  const cur=state.volumes.find(v=>v.device===state.currentDevice);
+  const searching=state.searchMode;
+  $('pathInput').value=state.currentPath||'';
+  $('btnUp').disabled=!state.currentPath||!cur||state.currentPath===cur.mount_point||searching;
+  $('btnFinder').disabled=!state.currentPath;
+  $('chkHidden').checked=state.hidden;
+
+  const ro=cur&&!cur.writable;
+  const noWrite=!!(ro||searching);
+  $('roNotice').classList.toggle('show',!!ro&&!searching);
+  if(ro){
+    $('roNoticeText').textContent=`⚠️ ${cur.name} 当前为 macOS 只读挂载，新增 / 删除 / 重命名不可用。点击右侧按钮授权挂载为可读写。`;
+    $('btnNoticeMount').dataset.dev=cur.device;
+  }
+  $('btnNewFolder').disabled=!state.currentPath||noWrite;
+  $('btnNewFile').disabled=!state.currentPath||noWrite;
+
+  const n=state.selected.size;
+  $('selectionBar').classList.toggle('show',n>0&&!searching);
+  $('selectionText').textContent=`已选 ${n} 项`;
+  $('btnRename').disabled=n!==1||noWrite;
+  $('btnDelete').disabled=n===0||noWrite;
+  $('btnCut').disabled=n===0||noWrite;
+  $('btnMoveTo').disabled=n===0||noWrite;
+  $('btnPaste').style.display=state.clipboard.size?'inline-flex':'none';
+  updateClipboardUI();
+  $('chkAll').disabled=searching;
+  $('chkAll').checked=!searching&&state.files.length>0&&n===state.files.length;
+
+  $('fileRows').innerHTML=state.files.map(f=>`
+    <tr data-path="${esc(f.path)}" class="${state.selected.has(f.path)?'selected':''}">
+      <td>${searching?'':`<input type="checkbox" class="rowCheck" data-path="${esc(f.path)}" ${state.selected.has(f.path)?'checked':''}>`}</td>
+      <td><div class="fname" data-act="open" data-path="${esc(f.path)}"><span class="ico">${f.is_dir?'📁':'📄'}</span><span class="txt">${esc(f.name)}${searching?`<span class="res-sub">${esc(f.rel||'')}</span>`:''}</span></div></td>
+      ${sizeTd(f)}
+      <td class="muted">${esc(f.mtime)}</td>
+      <td><div class="row-op">
+        ${searching
+          ? `<button data-act="locate" data-path="${esc(f.parent)}">定位</button><button data-act="finder" data-path="${esc(f.path)}">访达</button>`
+          : `<button data-act="rename" data-path="${esc(f.path)}" ${ro?'disabled':''}>重命名</button><button class="del" data-act="del" data-path="${esc(f.path)}" ${ro?'disabled':''}>删除</button>`}
+      </div></td>
+    </tr>`).join('');
+  $('emptyFiles').style.display=state.files.length?'none':'block';
+  $('emptyFiles').textContent=searching?'没有匹配结果，换个关键词或范围试试':state.currentPath?'该目录为空':'请先在左侧选择移动硬盘';
+  fillDirSizes(state.refreshSeq);
+}
+
+async function loadFiles(path,seq=null){
+  if(!path) return;
+  const d=await api('/api/files?path='+encodeURIComponent(path)+'&hidden='+(state.hidden?1:0));
+  if(seq!==null && seq!==state.refreshSeq) return;
+  if(!d.ok){
+    toast(d.error,'err');
+    // 目录被外部删除/卸载时自动回到卷根目录，避免持续报错
+    if(/目录不存在|不可访问|安全限制/.test(d.error||'')){
+      const cur=state.volumes.find(v=>v.device===state.currentDevice);
+      if(cur&&cur.mount_point&&state.currentPath!==cur.mount_point){
+        state.currentPath=cur.mount_point;
+        await loadFiles(cur.mount_point,seq);
+      }
+    }
+    return;
+  }
+  state.currentPath=d.path; state.files=d.entries; state.selected.clear();
+  state.searchMode=false; $('btnClearSearch').style.display='none'; $('searchInfo').textContent='';
+  renderFiles();
+}
+
+async function doMount(device, force=false){
+  if(state.busy) return;
+  state.busy=true;
+  showProgress('⏳ 正在请求管理员授权并挂载…', force?'强制挂载模式（忽略 NTFS 脏标志）':'系统即将弹出密码授权框，请输入 Mac 开机密码');
+  log(`开始挂载 ${device}${force?'（强制）':''}`,'wait');
+  const d=await api('/api/mount','POST',{device,force});
+  state.busy=false;
+  if(d.ok){
+    const title=d.verified?'✅ 挂载完成（新增/读取/重命名/删除自检通过）':'⚠️ 挂载完成，但写入自检未通过：'+d.verify_message;
+    showProgress(title,d.output);
+    log(title+' | '+d.output.split('\n')[0],d.verified?'ok':'wait');
+    toast(d.verified?'挂载为可读写成功，现在可以新增、删除文件':title,d.verified?'ok':'');
+  }else{
+    const err=d.error||'';
+    let hint='';
+    if(/operation not permitted/i.test(err))
+      hint='\n提示：请确认「系统设置 → 隐私与安全性 → 完全磁盘访问权限」已开启 Terminal.app，且「文件和文件夹 → 网络卷」已允许';
+    else if(/fuse-t|ntfs-3g/i.test(err))
+      hint='\n提示：FUSE-T 驱动未就绪，点页头「自检读写」或左侧「检查驱动」确认';
+    showProgress('❌ 挂载失败',(d.error||'')+hint);
+    log('挂载失败：'+d.error,'err');
+    toast(d.error+hint,'err');
+  }
+  await fullRefresh();
+  setTimeout(hideProgress,d.ok?4000:12000);
+}
+
+// 事件绑定
+$('volList').addEventListener('click',async e=>{
+  const act=e.target.closest('[data-act]');
+  if(act){
+    const a=act.dataset.act;
+    if(a==='mount'){await doMount(act.dataset.dev);return;}
+    if(a==='force'){
+      const ok=await askModal({title:'强制挂载（忽略脏标志）',
+        desc:'适用于 Windows 快速启动导致的 NTFS 脏卷。强制挂载可能跳过一致性检查，建议先确认盘内数据已备份。',okText:'强制挂载',danger:true});
+      if(ok) await doMount(act.dataset.dev,true);
+      return;
+    }
+    if(a==='unmount'){
+      const ok=await askModal({title:'确认卸载磁盘',desc:`卸载 ${act.dataset.dev} 后，请先点击「推出」再拔下硬盘。`,okText:'卸载',danger:true});
+      if(!ok) return;
+      const p=e.target.closest('.vol-card').querySelector('.vol-meta').textContent;
+      const d=await api('/api/unmount','POST',{device:act.dataset.dev});
+      if(d.ok){log('已卸载 '+act.dataset.dev,'ok');toast('已卸载，可在访达中推出磁盘','ok');await fullRefresh();}
+      else{log('卸载失败：'+d.error,'err');toast(d.error,'err');}
+      return;
+    }
+    if(a==='finder'&&act.dataset.path){await api('/api/finder','POST',{path:act.dataset.path});return;}
+  }
+  const card=e.target.closest('.vol-card');
+  if(card){
+    state.currentDevice=card.dataset.dev;
+    renderVolumes();
+    const v=state.volumes.find(x=>x.device===state.currentDevice);
+    if(v&&v.mount_point) await loadFiles(state.currentPath&&state.currentPath.startsWith(v.mount_point)?state.currentPath:v.mount_point);
+  }
+});
+
+$('btnNoticeMount').onclick=()=>doMount($('btnNoticeMount').dataset.dev);
+$('btnRefreshAll').onclick=async()=>{
+  const b=$('btnRefreshAll'); const old=b.textContent;
+  b.classList.add('spin'); b.textContent='⏳ 刷新中…';
+  await fullRefresh();
+  b.classList.remove('spin'); b.textContent=old;
+  toast('状态与文件列表已刷新','ok');
+};
+$('btnReloadFiles').onclick=async()=>{
+  const b=$('btnReloadFiles'); const old=b.textContent;
+  b.classList.add('spin'); b.textContent='⏳ 刷新中…';
+  if(state.searchMode) await doSearch();
+  else await loadFiles(state.currentPath,++state.refreshSeq);
+  b.classList.remove('spin'); b.textContent=old;
+};
+$('chkHidden').onchange=e=>{state.hidden=e.target.checked;loadFiles(state.currentPath);};
+$('btnUp').onclick=()=>{
+  const cur=state.volumes.find(v=>v.device===state.currentDevice);
+  if(!cur||!state.currentPath) return;
+  const p=state.currentPath;
+  if(p===cur.mount_point) return;
+  loadFiles(p.substring(0,p.lastIndexOf('/'))||cur.mount_point);
+};
+$('btnActivate').onclick=async()=>{
+  const d=await api('/api/check_driver','POST',{});
+  showProgress(d.ok?'✅ FUSE-T 驱动就绪':'❌ FUSE-T 驱动未就绪',d.output||d.error||'');
+  log(d.ok?'FUSE-T 驱动就绪':'FUSE-T 检查失败：'+d.error,d.ok?'ok':'err');
+  toast(d.ok?'✅ FUSE-T 已就绪，可直接挂载':'❌ '+d.error,d.ok?'ok':'err');
+  await fullRefresh();
+  setTimeout(hideProgress,d.ok?4000:10000);
+};
+$('btnSelfCheck').onclick=async()=>{
+  if(state.busy) return;
+  state.busy=true;
+  showProgress('⏳ 正在执行读写自检…','新增 → 读取比对 → 重命名 → 删除');
+  const d=await api('/api/selfcheck','POST',{path:state.currentPath||''});
+  state.busy=false;
+  showProgress(d.ok?'✅ 读写自检通过':'❌ 读写自检失败',d.output||d.error||'');
+  log(d.ok?'自检通过：'+d.output:'自检失败：'+(d.error||d.output),d.ok?'ok':'err');
+  toast(d.ok?'✅ 新增/读取/重命名/删除全部通过':'❌ '+(d.error||d.output),d.ok?'ok':'err');
+  setTimeout(hideProgress,d.ok?5000:12000);
+};
+$('btnAuto').onclick=async()=>{
+  const enable=!state.env.automount;
+  showProgress('⏳ 正在请求管理员授权…',enable?'安装插盘/重启自动自检服务':'卸载自动自检服务');
+  const d=await api('/api/automount','POST',{enable});
+  if(d.ok){log((enable?'已启用':'已关闭')+'自动自检','ok');toast((enable?'✅ 已启用':'✅ 已关闭')+'插盘/重启自动挂载与自检','ok');}
+  else{log('自动自检操作失败：'+d.error,'err');toast(d.error,'err');}
+  await fullRefresh();
+  setTimeout(hideProgress,3000);
+};
+$('logsHead').onclick=()=>{
+  $('logs').classList.toggle('collapsed');
+  $('logsToggle').textContent=$('logs').classList.contains('collapsed')?'▸':'▾';
+};
+
+$('fileRows').addEventListener('click',async e=>{
+  const act=e.target.closest('[data-act]');
+  if(act){
+    const a=act.dataset.act, p=act.dataset.path;
+    if(a==='open'){
+      const f=state.files.find(x=>x.path===p);
+      if(f&&f.is_dir){await loadFiles(p);return;}
+      await api('/api/finder','POST',{path:p});return;
+    }
+    if(a==='del'){await deletePaths([p]);return;}
+    if(a==='rename'){await renamePath(p);return;}
+    if(a==='locate'){await loadFiles(p,++state.refreshSeq);return;}
+    if(a==='finder'){await api('/api/finder','POST',{path:p});return;}
+    if(a==='rescan'){await rescanDirSize(p);return;}
+  }
+});
+$('fileRows').addEventListener('change',e=>{
+  if(!e.target.classList.contains('rowCheck')) return;
+  const p=e.target.dataset.path;
+  e.target.checked?state.selected.add(p):state.selected.delete(p);
+  renderFiles();
+});
+$('chkAll').onchange=e=>{
+  state.selected=e.target.checked?new Set(state.files.map(f=>f.path)):new Set();
+  renderFiles();
+};
+function clearSel(){state.selected.clear();renderFiles();}
+$('btnClearSel').onclick=clearSel;
+
+async function createItem(isDir){
+  const name=await askModal({title:isDir?'新建文件夹':'新建文件',desc:'创建于：'+state.currentPath,input:isDir?'新建文件夹':'新建文件.txt',okText:'创建'});
+  if(!name||!name.trim()) return;
+  const d=await api('/api/create','POST',{dir:state.currentPath,name:name.trim(),is_dir:isDir});
+  if(d.ok){log('已创建 '+(isDir?'文件夹':'文件')+'：'+d.name,'ok');toast('已创建 '+d.name,'ok');await loadFiles(state.currentPath);}
+  else{log('创建失败：'+d.error,'err');toast(d.error,'err');}
+}
+$('btnNewFolder').onclick=()=>createItem(true);
+$('btnNewFile').onclick=()=>createItem(false);
+
+async function renamePath(p){
+  const f=state.files.find(x=>x.path===p);
+  const name=await askModal({title:'重命名',desc:'原名称：'+f.name,input:f.name,okText:'保存'});
+  if(!name||!name.trim()||name.trim()===f.name) return;
+  const d=await api('/api/rename','POST',{path:p,new_name:name.trim()});
+  if(d.ok){log(`重命名 ${f.name} → ${d.name}`,'ok');toast('已重命名为 '+d.name,'ok');await loadFiles(state.currentPath);}
+  else{log('重命名失败：'+d.error,'err');toast(d.error,'err');}
+}
+$('btnRename').onclick=()=>{const p=[...state.selected][0];if(p)renamePath(p);};
+
+async function deletePaths(paths){
+  if(!paths.length) return;
+  const names=paths.map(p=>p.split('/').pop());
+  const ok=await askModal({title:'确认删除',desc:'删除后不可恢复，确定要删除以下项目吗？',list:names,okText:'删除',danger:true});
+  if(!ok) return;
+  const d=await api('/api/delete','POST',{paths});
+  if(d.ok){
+    log('已删除 '+d.deleted.length+' 项'+(d.failed.length?'，失败 '+d.failed.length+' 项':''),'ok');
+    toast('已删除 '+d.deleted.join('、'),'ok');
+    state.selected.clear(); await loadFiles(state.currentPath);
+  }else{log('删除失败：'+d.error,'err');toast(d.error,'err');}
+}
+$('btnDelete').onclick=()=>deletePaths([...state.selected]);
+$('btnDeleteSelected').onclick=()=>deletePaths([...state.selected]);
+$('btnFinder').onclick=async()=>{if(state.currentPath)await api('/api/finder','POST',{path:state.currentPath});};
+
+// ---------- 文件搜索 ----------
+async function doSearch(){
+  const q=$('searchInput').value.trim();
+  if(!q){toast('请输入搜索关键词','err');return;}
+  if(!state.currentPath){toast('请先在左侧选择移动硬盘','err');return;}
+  const cur=state.volumes.find(v=>v.device===state.currentDevice);
+  const recursive=$('searchScope').value==='1';
+  const root=recursive?(cur&&cur.mount_point?cur.mount_point:state.currentPath):state.currentPath;
+  const btn=$('btnSearch'); btn.classList.add('spin'); const old=btn.textContent; btn.textContent='⏳ 搜索中…';
+  const d=await api('/api/search?path='+encodeURIComponent(root)+'&q='+encodeURIComponent(q)+'&recursive='+(recursive?1:0)+'&hidden='+(state.hidden?1:0));
+  btn.classList.remove('spin'); btn.textContent=old;
+  if(!d.ok){toast(d.error,'err');return;}
+  state.searchMode=true; state.searchInfo=`找到 ${d.count} 项 · 扫描 ${d.scanned} 项 · ${d.elapsed}s${d.truncated?'（已达上限，仅显示部分结果）':''}`;
+  $('searchInfo').textContent=state.searchInfo;
+  $('searchInfo').classList.toggle('warn',!!d.truncated);
+  $('btnClearSearch').style.display='inline-flex';
+  state.files=d.entries; state.selected.clear(); renderFiles();
+  log(`搜索「${q}」：${d.count} 项，耗时 ${d.elapsed}s`,'ok');
+}
+function clearSearch(){
+  state.searchMode=false; $('searchInfo').textContent=''; $('searchInfo').classList.remove('warn');
+  $('btnClearSearch').style.display='none'; $('searchInput').value='';
+  loadFiles(state.currentPath,++state.refreshSeq);
+}
+$('btnSearch').onclick=doSearch;
+$('btnClearSearch').onclick=clearSearch;
+$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+
+// ---------- 移动 / 剪切 / 粘贴 ----------
+function updateClipboardUI(){
+  const n=state.clipboard.size;
+  $('clipboardBar').classList.toggle('show',n>0);
+  $('clipboardText').textContent=n?`📋 剪贴板：${n} 项待移动（进入目标目录后点「粘贴到此」）`:'';
+}
+function cutSelected(){
+  if(!state.selected.size) return;
+  state.clipboard=new Set(state.selected);
+  updateClipboardUI(); renderFiles();
+  toast(`✂ 已剪切 ${state.clipboard.size} 项，进入目标目录后点「粘贴到此」`,'ok');
+  log(`已剪切 ${state.clipboard.size} 项`,'wait');
+}
+async function applyMove(paths,dest){
+  const d=await api('/api/move','POST',{paths,dest});
+  if(d.ok){
+    log(`已移动 ${d.moved.length} 项到 ${d.dest}${d.failed.length?'，失败 '+d.failed.length+' 项':''}`,'ok');
+    toast('已移动 '+d.moved.join('、')+(d.failed.length?`\n失败：${d.failed.join('；')}`:''),'ok');
+    state.clipboard.clear(); updateClipboardUI();
+    state.searchMode=false; $('btnClearSearch').style.display='none'; $('searchInfo').textContent='';
+    await loadFiles(state.currentPath,++state.refreshSeq);
+  }else{log('移动失败：'+d.error,'err');toast(d.error,'err');}
+}
+async function pasteHere(){
+  if(!state.clipboard.size||!state.currentPath) return;
+  await applyMove([...state.clipboard],state.currentPath);
+}
+async function moveToDialog(){
+  const paths=[...state.selected];
+  if(!paths.length||!state.currentPath) return;
+  const cur=state.volumes.find(v=>v.device===state.currentDevice);
+  const root=cur&&cur.mount_point?cur.mount_point:state.currentPath;
+  const sd=await api('/api/subdirs?path='+encodeURIComponent(state.currentPath));
+  const dirs=[{label:'📀 磁盘根目录  '+root,path:root},{label:'📁 当前目录  '+state.currentPath,path:state.currentPath}];
+  if(sd.ok) sd.dirs.forEach(p=>dirs.push({label:'　└ '+p.split('/').pop()+'  '+p,path:p}));
+  const dest=await askModal({title:'移动到…',desc:`将已选 ${paths.length} 项移动到目标目录。可点选下方目录，或直接输入卷内绝对路径。`,input:root,dirs,okText:'移动'});
+  if(!dest||!dest.trim()) return;
+  await applyMove(paths,dest.trim());
+}
+$('btnCut').onclick=cutSelected;
+$('btnCutSelected').onclick=cutSelected;
+$('btnMoveTo').onclick=moveToDialog;
+$('btnPaste').onclick=pasteHere;
+$('btnPaste2').onclick=pasteHere;
+$('btnClearClip').onclick=()=>{state.clipboard.clear();updateClipboardUI();renderFiles();};
+
+log('管理台已就绪','wait');
+fullRefresh(true);
+setInterval(()=>{if(!state.busy&&!state.searchMode&&!$('overlay').classList.contains('show'))fullRefresh();},10000);
+</script>
+</body>
+</html>
