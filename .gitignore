@@ -1,9 +1,91 @@
-.DS_Store
+# ============ Python ============
 __pycache__/
 *.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# ============ 虚拟环境 ============
 .venv/
 venv/
-.playwright-mcp/
-.workbuddy/
+env/
+ENV/
+.Python
+
+# ============ 运行时文件（与代码物理分离，绝不入库） ============
+# 挂载器、自动自检守护与 GUI 的 PID / 触发 / 状态文件均位于 /opt/homebrew/var/
+*.pid
+*.lock
+*.inflight
+*.trigger
+ntfs_autocheck_status.json
+
+# ============ 发布产物 ============
+*.zip
+*.tar.gz
+*.dmg
+*.pkg
+
+# ============ 日志与临时文件 ============
 *.log
-*.png.tmp
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+desktop.ini
+
+# ============ 编辑器 / IDE ============
+.idea/
+.vscode/
+.fleet/
+.zed/
+.history/
+
+# ============ AI 编码助手 / CLI（本地配置与缓存，勿入库） ============
+# Claude Code / WorkBuddy / Playwright
+.claude/
+.workbuddy/
+.playwright-mcp/
+# OpenAI Codex CLI / Gemini CLI / Kimi / DeepSeek
+.codex/
+.gemini/
+.kimi/
+.deepseek/
+# AI IDE：Cursor / Windsurf / Trae / Qoder
+.cursor/
+.windsurf/
+.trae/
+.qoder/
+# AI 编码代理：Aider / Cline / Roo Code / Kilo Code / Continue / Copilot
+.aider*
+.cline/
+.roo/
+.kilocode/
+.continue/
+.copilot/
+# 国产助手：通义灵码 / CodeGeeX / 百度 Comate / Tabnine
+.lingma/
+.codegeex/
+.comate/
+.tabnine/
+# 其他工具：Sourcegraph / Replit / Dev Container
+.sourcegraph/
+.replit/
+.devcontainer/
+
+# ============ 环境变量 ============
+.env
+.env.*
+!.env.example
