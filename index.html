@@ -214,6 +214,8 @@ tbody tr.selected{background:var(--primary-soft)}
 td{padding:8px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fname{display:flex;align-items:center;gap:8px;cursor:pointer}
 .fname .ico{font-size:15px;flex:none}
+.fname .thumb{width:28px;height:28px;flex:none;border-radius:4px;object-fit:cover;border:1px solid var(--border);background:#f8fafc;cursor:zoom-in}
+.fname .thumb:hover{border-color:var(--primary)}
 .fname .txt{overflow:hidden;text-overflow:ellipsis}
 .muted{color:var(--muted)}
 .row-op{display:flex;gap:4px}
@@ -236,6 +238,16 @@ td{padding:8px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 .modal .modal-actions{display:flex;justify-content:flex-end;gap:8px}
 .modal ul{margin:0 0 14px;padding-left:20px;max-height:180px;overflow:auto;color:var(--text)}
+/* 图片大图预览 */
+.img-overlay{
+  position:fixed;inset:0;background:rgba(15,23,42,.72);display:none;
+  align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:24px;z-index:70;
+}
+.img-overlay.show{display:flex}
+.img-overlay img{max-width:92vw;max-height:80vh;object-fit:contain;border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.35);background:#fff}
+.img-overlay .cap{color:#fff;font-size:13px;max-width:92vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.img-overlay .close{position:absolute;top:18px;right:22px;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:6px;padding:6px 12px;font-size:13px}
+.img-overlay .close:hover{background:rgba(255,255,255,.28)}
 .toast{
   position:fixed;right:18px;bottom:18px;z-index:60;max-width:460px;
   padding:11px 15px;border-radius:8px;background:#1e293b;color:#fff;
@@ -370,6 +382,12 @@ td{padding:8px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   </div>
 </div>
 
+<div class="img-overlay" id="imgOverlay">
+  <button class="close" id="imgClose">✕ 关闭</button>
+  <img id="imgFull" alt="图片预览">
+  <div class="cap" id="imgCaption"></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -379,6 +397,15 @@ let state = { env:null, volumes:[], currentDevice:null, currentPath:null, hidden
 let modalResolve = null;
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const IMAGE_EXT_RE=/\.(png|jpe?g|gif|webp|bmp|ico)$/i;
+function isImageName(n){return IMAGE_EXT_RE.test(n||'');}
+function imgUrl(p){return '/api/image?path='+encodeURIComponent(p);}
+function openImagePreview(p){
+  $('imgFull').src=imgUrl(p);
+  $('imgCaption').textContent=String(p).split('/').pop();
+  $('imgOverlay').classList.add('show');
+}
+function closeImagePreview(){$('imgOverlay').classList.remove('show');$('imgFull').src='';}
 function now(){return new Date().toLocaleTimeString('zh-CN',{hour12:false});}
 
 function log(msg, kind=''){
@@ -443,7 +470,10 @@ function closeModal(value){
 $('modalCancel').onclick=()=>closeModal(null);
 $('modalOk').onclick=()=>closeModal($('modalInputWrap').style.display==='none'?true:$('modalInput').value);
 $('overlay').onclick=e=>{if(e.target===$('overlay'))closeModal(null);};
+$('imgClose').onclick=closeImagePreview;
+$('imgOverlay').onclick=e=>{if(e.target===$('imgOverlay'))closeImagePreview();};
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('imgOverlay').classList.contains('show'))closeImagePreview();
   if(e.key==='Escape'&&$('overlay').classList.contains('show'))closeModal(null);
   if(e.key==='Enter'&&$('overlay').classList.contains('show')&&$('modalInputWrap').style.display!=='none')closeModal($('modalInput').value);
 });
@@ -661,10 +691,12 @@ function renderFiles(){
   $('chkAll').disabled=searching;
   $('chkAll').checked=!searching&&state.files.length>0&&n===state.files.length;
 
-  $('fileRows').innerHTML=state.files.map(f=>`
+  $('fileRows').innerHTML=state.files.map(f=>{
+    const img=!f.is_dir&&isImageName(f.name);
+    return `
     <tr data-path="${esc(f.path)}" class="${state.selected.has(f.path)?'selected':''}">
       <td>${searching?'':`<input type="checkbox" class="rowCheck" data-path="${esc(f.path)}" ${state.selected.has(f.path)?'checked':''}>`}</td>
-      <td><div class="fname" data-act="open" data-path="${esc(f.path)}"><span class="ico">${f.is_dir?'📁':'📄'}</span><span class="txt">${esc(f.name)}${searching?`<span class="res-sub">${esc(f.rel||'')}</span>`:''}</span></div></td>
+      <td><div class="fname" data-act="open" data-path="${esc(f.path)}">${img?`<img class="thumb" src="${imgUrl(f.path)}" alt="" loading="lazy" data-act="preview" data-path="${esc(f.path)}" onerror="this.style.display='none'">`:''}<span class="ico">${f.is_dir?'📁':(img?'🖼':'📄')}</span><span class="txt">${esc(f.name)}${searching?`<span class="res-sub">${esc(f.rel||'')}</span>`:''}</span></div></td>
       ${sizeTd(f)}
       <td class="muted">${esc(f.mtime)}</td>
       <td><div class="row-op">
@@ -672,7 +704,7 @@ function renderFiles(){
           ? `<button data-act="locate" data-path="${esc(f.parent)}">定位</button><button data-act="finder" data-path="${esc(f.path)}">访达</button>`
           : `<button data-act="rename" data-path="${esc(f.path)}" ${ro?'disabled':''}>重命名</button><button class="del" data-act="del" data-path="${esc(f.path)}" ${ro?'disabled':''}>删除</button>`}
       </div></td>
-    </tr>`).join('');
+    </tr>`;}).join('');
   $('emptyFiles').style.display=state.files.length?'none':'block';
   $('emptyFiles').textContent=searching?'没有匹配结果，换个关键词或范围试试':state.currentPath?'该目录为空':'请先在左侧选择移动硬盘';
   fillDirSizes(state.refreshSeq);
@@ -818,9 +850,11 @@ $('fileRows').addEventListener('click',async e=>{
   const act=e.target.closest('[data-act]');
   if(act){
     const a=act.dataset.act, p=act.dataset.path;
+    if(a==='preview'){openImagePreview(p);return;}
     if(a==='open'){
       const f=state.files.find(x=>x.path===p);
       if(f&&f.is_dir){await loadFiles(p);return;}
+      if(f&&!f.is_dir&&isImageName(f.name)){openImagePreview(p);return;}
       await api('/api/finder','POST',{path:p});return;
     }
     if(a==='del'){await deletePaths([p]);return;}

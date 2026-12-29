@@ -22,6 +22,14 @@ for PY in "${NTFS_GUI_PYTHON:-}" python3 /opt/homebrew/bin/python3 /usr/local/bi
     done
     export NTFS_GUI_PORT=$PORT
     printf '%s:%s' "$$" "$PORT" > "$GUI_PID_FILE" 2>/dev/null || true
+    echo "============================================"
+    echo "  NTFS 移动硬盘管理台启动中..."
+    echo "  浏览器地址：http://127.0.0.1:$PORT"
+    echo "  如需命令行（CLI）操作，请另开「终端」执行："
+    echo "    cd \"$(pwd)\""
+    echo "    sudo bash mount_ntfs_rw.sh"
+    echo "  详细用法见 README.md；关闭本窗口即停止图形服务"
+    echo "============================================"
     exec "$PY" app.py
   fi
 done

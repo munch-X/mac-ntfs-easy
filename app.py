@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 import os
 import threading
 import webbrowser
@@ -16,6 +17,8 @@ app = Flask(__name__, static_folder=None)
 PRIV_LOCK = threading.Lock()
 BASE_DIR = Path(__file__).resolve().parent
 PORT = int(os.environ.get("NTFS_GUI_PORT", "8765"))
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".ico"}
+MAX_IMAGE_BYTES = 25 * 1024 * 1024
 
 
 @app.after_request
@@ -206,6 +209,23 @@ def search():
             show_hidden=request.args.get("hidden", "0") == "1",
             limit=int(request.args.get("limit", "300")),
         )})
+    except core.CoreError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
+@app.get("/api/image")
+def image():
+    """安全返回外置 NTFS 卷上的图片文件，供界面缩略图与大图预览使用。"""
+    try:
+        path = core._safe_path(request.args.get("path", ""))
+        if not path.is_file() or path.suffix.lower() not in IMAGE_EXTS:
+            return jsonify({"ok": False, "error": "不支持的图片格式"}), 400
+        if path.stat().st_size > MAX_IMAGE_BYTES:
+            return jsonify({"ok": False, "error": "图片超过 25 MB 预览上限"}), 400
+        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        return send_file(path, mimetype=mime, conditional=False)
     except core.CoreError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
     except Exception as exc:
