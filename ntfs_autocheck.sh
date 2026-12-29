@@ -43,7 +43,7 @@ INFLIGHT="$PRIV_DIR/.ntfs_autocheck_inflight"
 SUDOERS_FILE="/etc/sudoers.d/ntfs_rw_mount"
 SUDOERS_HELPER="$PRIV_DIR/ntfs_autocheck_sudoers.sh"
 GUI_URL="http://127.0.0.1:8765"
-GUI_LAUNCHER="$(/usr/bin/dirname "$SRC_SCRIPT")/启动 NTFS 管理台.command"
+GUI_LAUNCHER="$(/usr/bin/dirname "$SRC_SCRIPT")/启动 MacNTFS 一键写.command"
 GUI_PID_FILE="$PRIV_DIR/.ntfs_gui.pid"
 THROTTLE_SEC=3600
 INFLIGHT_TTL=180
@@ -284,7 +284,7 @@ if ! /sbin/mount | /usr/bin/grep -Fq "fuse-t:/\$VOL on \$MNT ("; then
   MSG="❌ 自动挂载失败，未出现 FUSE-T 可读写挂载"
   log "\${MSG}（详见 /var/log/mount-ntfs-3g.log）"
   write_status "fail" "\$MSG" "\$VOL" ""
-  /usr/bin/osascript -e 'display notification "自动挂载失败，请打开 NTFS 管理台查看日志" with title "NTFS 自动自检"' >/dev/null 2>&1
+  /usr/bin/osascript -e 'display notification "自动挂载失败，请打开 MacNTFS 一键写查看日志" with title "NTFS 自动自检"' >/dev/null 2>&1
   exit 1
 fi
 
@@ -310,7 +310,7 @@ fi
 MSG="❌ 四项自检未通过，请检查「隐私与安全性 → 文件和文件夹 → 网络卷」授权"
 log "\$VOL \$MSG"
 write_status "fail" "\$MSG" "\$VOL" "\$MNT"
-/usr/bin/osascript -e "display notification \"\$VOL 读写自检失败，请打开 NTFS 管理台\" with title \"NTFS 自动自检\"" >/dev/null 2>&1
+/usr/bin/osascript -e "display notification \"\$VOL 读写自检失败，请打开 MacNTFS 一键写\" with title \"NTFS 自动自检\"" >/dev/null 2>&1
 exit 1
 RUNNER_EOF
   /bin/chmod 755 "$RUNNER"

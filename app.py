@@ -244,7 +244,7 @@ def finder():
 if __name__ == "__main__":
     url = f"http://127.0.0.1:{PORT}"
     print("=" * 56)
-    print("  NTFS 移动硬盘管理台已启动")
+    print("  MacNTFS 一键写已启动")
     print(f"  请在浏览器打开：{url}")
     print("  关闭本窗口即停止服务")
     print("=" * 56, flush=True)

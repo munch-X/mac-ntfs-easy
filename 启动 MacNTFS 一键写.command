@@ -1,5 +1,5 @@
 #!/bin/bash
-# 双击启动 NTFS 移动硬盘图形化管理台（自动打开浏览器）
+# 双击启动「MacNTFS 一键写」图形化管理台（自动打开浏览器）
 cd "$(dirname "$0")" || exit 1
 GUI_PID_FILE="/opt/homebrew/var/.ntfs_gui.pid"
 
@@ -23,7 +23,7 @@ for PY in "${NTFS_GUI_PYTHON:-}" python3 /opt/homebrew/bin/python3 /usr/local/bi
     export NTFS_GUI_PORT=$PORT
     printf '%s:%s' "$$" "$PORT" > "$GUI_PID_FILE" 2>/dev/null || true
     echo "============================================"
-    echo "  NTFS 移动硬盘管理台启动中..."
+    echo "  MacNTFS 一键写启动中..."
     echo "  浏览器地址：http://127.0.0.1:$PORT"
     echo "  如需命令行（CLI）操作，请另开「终端」执行："
     echo "    cd \"$(pwd)\""

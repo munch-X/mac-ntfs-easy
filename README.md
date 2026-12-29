@@ -1,5 +1,7 @@
-# macOS NTFS 移动硬盘管理台
+# MacNTFS 一键写
 
+> 名字就说明一切：**在 Mac 上让 NTFS 移动硬盘一键可写**。
+>
 > 给普通用户用的「插上就能写」工具：**免恢复模式、免重启、免改系统安全策略、免买商业软件**，在浏览器里就能完成挂载、增删、移动、搜索与图片预览。
 
 ## 一、为什么 macOS 上 NTFS 硬盘这么难用？
@@ -57,7 +59,7 @@ python3 -m pip install flask
 
 ### 第 2 步：双击启动管理台
 
-下载并解压本项目后，**双击 `启动 NTFS 管理台.command`**，浏览器会自动打开 `http://127.0.0.1:8765`（仅监听本机，局域网内其他设备访问不到）。
+下载并解压本项目后，**双击 `启动 MacNTFS 一键写.command`**，浏览器会自动打开 `http://127.0.0.1:8765`（仅监听本机，局域网内其他设备访问不到）。
 
 > 若 macOS 提示「无法打开，因为来自身份不明的开发者」：右键点击该文件 → 选择「打开」→ 在弹出的提示里再点「打开」即可。
 
@@ -90,7 +92,7 @@ python3 -m pip install flask
 > 1. 打开「终端」App（`⌘ + 空格` 搜索「终端」）；
 > 2. 用 `cd` 进入本项目所在目录，例如项目放在「下载」文件夹里：
 >    ```bash
->    cd ~/Downloads/macos-ntfs-rw-gui
+>    cd ~/Downloads/mac-ntfs-easy
 >    ```
 > 然后把下面的命令整行复制粘贴到终端里按回车即可；命令前的 `$` 不需要输入，出现 `Password:` 时输入 Mac 开机密码。
 
@@ -191,11 +193,11 @@ JPG、PNG、GIF、WebP、BMP、ICO，单张上限 25 MB；支持在文件列表�
 
 ```text
 .
-├── 启动 NTFS 管理台.command   # 双击启动器（自动选空闲端口并打开浏览器）
-├── app.py                     # 本地 Flask 服务与 API
-├── ntfs_core.py               # 磁盘发现、提权挂载、文件操作核心
-├── index.html                 # 单文件浅色全宽前端界面
-├── mount_ntfs_rw.sh           # FUSE-T + ntfs-3g 挂载与自检脚本
-├── ntfs_autocheck.sh          # 静默自动自检服务安装 / 卸载脚本
-└── docs/images/               # README 脱敏截图
+├── 启动 MacNTFS 一键写.command  # 双击启动器（自动选空闲端口并打开浏览器）
+├── app.py                       # 本地 Flask 服务与 API
+├── ntfs_core.py                # 磁盘发现、提权挂载、文件操作核心
+├── index.html                  # 单文件浅色全宽前端界面
+├── mount_ntfs_rw.sh            # FUSE-T + ntfs-3g 挂载与自检脚本
+├── ntfs_autocheck.sh           # 静默自动自检服务安装 / 卸载脚本
+└── docs/images/                # README 脱敏截图
 ```
