@@ -195,6 +195,13 @@ MOUNT_PRIV="$MOUNT_PRIV"
 LOCK_DIR="$LOCK_DIR"
 INFLIGHT="$INFLIGHT"
 PRIV_DIR="$PRIV_DIR"
+LAUNCH_PLIST="\${HOME:-/Users/munch}/Library/LaunchAgents/local.ntfs-autocheck.plist"
+
+# 自愈：确保插盘/重启自动自检的 LaunchAgent 已注册
+if ! /bin/launchctl print "gui/\$(/usr/bin/id -u)/local.ntfs-autocheck" >/dev/null 2>&1; then
+  /bin/launchctl bootout "gui/\$(/usr/bin/id -u)/local.ntfs-autocheck" >/dev/null 2>&1 || true
+  /bin/launchctl bootstrap "gui/\$(/usr/bin/id -u)" "\$LAUNCH_PLIST" >/dev/null 2>&1 || true
+fi
 
 log() { printf '%s %s\\n' "\$(/bin/date '+%Y-%m-%d %H:%M:%S')" "\$*" >> "\$LOG_FILE"; }
 write_status() {
@@ -270,9 +277,10 @@ fi
 
 if [ "\$NEED_MOUNT" -eq 1 ]; then
   log "检测到 \$VOL (\$DEV) 未以 FUSE-T 可读写挂载，开始自动挂载"
-  if ! /usr/bin/sudo -n "\$MOUNT_PRIV" --no-verify "\$DEV" >> "\$LOG_FILE" 2>&1; then
+  # 免密白名单仅授权无参数调用，确保静默执行不弹管理员密码框
+  if ! /usr/bin/sudo -n "\$MOUNT_PRIV" >> "\$LOG_FILE" 2>&1; then
     log "免密挂载失败，尝试向系统申请管理员授权"
-    /usr/bin/osascript -e "do shell script \"sudo '\$MOUNT_PRIV' --no-verify '\$DEV'\" with administrator privileges" >> "\$LOG_FILE" 2>&1
+    /usr/bin/osascript -e "do shell script \"sudo '\$MOUNT_PRIV'\" with administrator privileges" >> "\$LOG_FILE" 2>&1
   fi
   for i in \$(/usr/bin/seq 1 45); do
     if /sbin/mount | /usr/bin/grep -Fq "fuse-t:/\$VOL on \$MNT ("; then break; fi
@@ -283,8 +291,12 @@ fi
 if ! /sbin/mount | /usr/bin/grep -Fq "fuse-t:/\$VOL on \$MNT ("; then
   MSG="❌ 自动挂载失败，未出现 FUSE-T 可读写挂载"
   log "\${MSG}（详见 /var/log/mount-ntfs-3g.log）"
+  WAS_FAIL=0
+  /usr/bin/grep -Fq '"result": "fail"' "\$STATUS_FILE" 2>/dev/null && WAS_FAIL=1
   write_status "fail" "\$MSG" "\$VOL" ""
-  /usr/bin/osascript -e 'display notification "自动挂载失败，请打开 MacNTFS 一键写查看日志" with title "NTFS 自动自检"' >/dev/null 2>&1
+  if [ "\$WAS_FAIL" -eq 0 ]; then
+    /usr/bin/osascript -e 'display notification "自动挂载失败，请打开 MacNTFS 一键写查看日志" with title "NTFS 自动自检"' >/dev/null 2>&1
+  fi
   exit 1
 fi
 
@@ -297,7 +309,7 @@ fi
 
 # 自检失败：尝试强制重挂一次（应对 Windows 快速启动脏卷）
 log "\$VOL 首次自检未通过，尝试强制重挂后复检"
-/usr/bin/sudo -n "\$MOUNT_PRIV" --force --no-verify "\$DEV" >> "\$LOG_FILE" 2>&1 || true
+/usr/bin/osascript -e "do shell script \"sudo '\$MOUNT_PRIV' --force\" with administrator privileges" >> "\$LOG_FILE" 2>&1 || true
 /bin/sleep 2
 if selfcheck; then
   MSG="✅ 强制重挂后四项自检全部通过"

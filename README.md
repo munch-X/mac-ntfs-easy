@@ -320,6 +320,9 @@ brew uninstall gromgit/fuse/ntfs-3g-mac
 **提示 `unsafe state` / 脏卷**
 Windows 快速启动或休眠会让 NTFS 带脏标志。可先在界面点「强制挂载」，或在终端执行 `sudo bash mount_ntfs_rw.sh --force`；彻底处理请在 Windows 中关闭快速启动并运行 `chkdsk X: /f` 后完全关机，再接入 Mac。
 
+**日志出现 `mount retry failed: exit status 66`，始终只读**
+说明 `/Volumes` 目录权限被改成了 `755`，FUSE-T 无法在其中创建 NFS 挂载点。挂载脚本会自动把权限修回 macOS 标准的 `1777`（`drwxrwxrwt`），重跑一次挂载即可恢复；也可手动执行 `sudo chmod 1777 /Volumes`。
+
 **为什么需要 Terminal 作为责任进程**
 macOS 的 TCC 权限按「责任进程」判定，后台 launchd 进程无法打开外接磁盘设备节点，也无法删除网络卷文件。自动自检只保留一个最小化的 Terminal 守护窗口来完成挂载与自检，避免反复弹窗。
 

@@ -46,6 +46,17 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
+# 自愈：/Volumes 在 macOS 上应为 1777（粘滞位全局可写）；
+# 权限变成 755 会导致 FUSE-T 的 NFS 挂载创建不了挂载点（exit status 66）。
+VOL_MODE="$(/usr/bin/stat -f %Lp /Volumes 2>/dev/null || echo 755)"
+if [ "$VOL_MODE" != "1777" ]; then
+  if /bin/chmod 1777 /Volumes 2>/dev/null; then
+    c_info "已修复 /Volumes 权限：$VOL_MODE → 1777"
+  else
+    c_warn "无法修复 /Volumes 权限（当前 $VOL_MODE）"
+  fi
+fi
+
 # ---------- 准备 FUSE-T 环境 ----------
 if [ ! -f "$FUSE_LIB" ]; then
   c_err "未安装 FUSE-T（缺少 $FUSE_LIB），请先安装 fuse-t 1.2.9 官方安装包"
@@ -108,9 +119,10 @@ FAIL_COUNT=0
 while IFS=$'\t' read -r DEV VOLNAME MNTPT WAS_RO; do
   [ -z "$DEV" ] && continue
   MNT="/Volumes/$VOLNAME"
+  /bin/mkdir -p "$MNT" 2>/dev/null || true
 
   # 已由 FUSE-T 读写挂载则跳过（幂等）
-  CUR_MOUNT="$(mount | grep "on $MNT " || true)"
+  CUR_MOUNT="$(/sbin/mount | grep " on $MNT (" || true)"
   if echo "$CUR_MOUNT" | grep -q "fuse-t:\|ntfs-3g\|macfuse" && ! echo "$CUR_MOUNT" | grep -q "read-only"; then
     c_ok "$VOLNAME ($DEV) 已是可读写挂载，跳过"
     continue
@@ -118,12 +130,32 @@ while IFS=$'\t' read -r DEV VOLNAME MNTPT WAS_RO; do
 
   c_info "处理 $VOLNAME ($DEV) ..."
 
-  if [ -n "$MNTPT" ] && mount | grep -q "on $MNTPT "; then
-    if ! diskutil unmount "$DEV" >/dev/null 2>&1; then
-      umount -f "$MNTPT" >/dev/null 2>&1 || { c_err "无法卸载 $MNTPT，请先关闭正在使用该盘的程序"; FAIL_COUNT=$((FAIL_COUNT+1)); continue; }
-    fi
-  fi
-  /bin/sleep 1
+  # macOS fskit 会在卸载后自动把 NTFS 卷回挂为只读，抢占挂载点；
+  # 循环卸载直到 /Volumes/$VOLNAME 真正空闲，并在 FUSE-T 接管前持续拦截回挂。
+  for i in $(/usr/bin/seq 1 20); do
+    LINE="$(/sbin/mount | grep " on $MNT (" || true)"
+    [ -z "$LINE" ] && break
+    if echo "$LINE" | grep -q "fuse-t:\|ntfs-3g\|macfuse"; then break; fi
+    /usr/sbin/diskutil unmount "$DEV" >/dev/null 2>&1 || /sbin/umount -f "$MNT" >/dev/null 2>&1 || true
+    /bin/sleep 0.15
+  done
+
+  GUARD_PID=""
+  (
+    for i in $(/usr/bin/seq 1 240); do
+      LINE="$(/sbin/mount | grep " on $MNT (" || true)"
+      if [ -z "$LINE" ]; then
+        /bin/sleep 0.15
+        continue
+      fi
+      if echo "$LINE" | grep -q "fuse-t:\|ntfs-3g\|macfuse"; then exit 0; fi
+      if echo "$LINE" | grep -q "fskit\|read-only"; then
+        /sbin/umount -f "$MNT" >/dev/null 2>&1 || /usr/sbin/diskutil unmount "$DEV" >/dev/null 2>&1 || true
+      fi
+      /bin/sleep 0.15
+    done
+  ) &
+  GUARD_PID=$!
 
   CONSOLE_UID="$(stat -f %u /dev/console 2>/dev/null || echo 501)"
   CONSOLE_GID="$(stat -f %g /dev/console 2>/dev/null || echo 20)"
@@ -134,12 +166,16 @@ while IFS=$'\t' read -r DEV VOLNAME MNTPT WAS_RO; do
   FUSE_NFSSRV_PATH="$PRIV_DIR/fuse-t-runtime/server.sh" \
     "$NTFS3G_FUSED" -o "$OPTS" "/dev/$DEV" "$MNT" >> /var/log/mount-ntfs-3g.log 2>&1
 
-  # 等待 macOS NFS 客户端完成挂载
+  # 等待 FUSE-T NFS 挂载完成（只读 fskit 回挂不算成功）
   FOUND=0
   for i in $(/usr/bin/seq 1 35); do
-    if mount | grep -Fq " on $MNT ("; then FOUND=1; break; fi
+    if /sbin/mount | grep -F " on $MNT (" | grep -q "fuse-t:\|ntfs-3g\|macfuse"; then FOUND=1; break; fi
     /bin/sleep 1
   done
+  if [ -n "$GUARD_PID" ]; then
+    /bin/kill "$GUARD_PID" 2>/dev/null || true
+    /bin/wait "$GUARD_PID" 2>/dev/null || true
+  fi
   if [ "$FOUND" -ne 1 ]; then
     c_err "$VOLNAME ($DEV) 挂载超时，详情见 /var/log/mount-ntfs-3g.log"
     tail -6 /var/log/mount-ntfs-3g.log >&2

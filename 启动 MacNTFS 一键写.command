@@ -14,7 +14,7 @@ if [ -f "$GUI_PID_FILE" ]; then
   fi
 fi
 
-for PY in "${NTFS_GUI_PYTHON:-}" python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/3.*/bin/python3; do
+for PY in "${NTFS_GUI_PYTHON:-}" python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/3.*/bin/python3 "$HOME"/.workbuddy/binaries/python/versions/3.*/bin/python3; do
   if "$PY" -c "import flask" 2>/dev/null; then
     PORT=8765
     while lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; do
