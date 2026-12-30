@@ -195,7 +195,7 @@ MOUNT_PRIV="$MOUNT_PRIV"
 LOCK_DIR="$LOCK_DIR"
 INFLIGHT="$INFLIGHT"
 PRIV_DIR="$PRIV_DIR"
-LAUNCH_PLIST="\${HOME:-/Users/munch}/Library/LaunchAgents/local.ntfs-autocheck.plist"
+LAUNCH_PLIST="\$HOME/Library/LaunchAgents/local.ntfs-autocheck.plist"
 
 # 自愈：确保插盘/重启自动自检的 LaunchAgent 已注册
 if ! /bin/launchctl print "gui/\$(/usr/bin/id -u)/local.ntfs-autocheck" >/dev/null 2>&1; then
